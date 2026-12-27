@@ -126,6 +126,16 @@ CREATE INDEX IF NOT EXISTS idx_shares_tenant_created   ON share_links (tenant_id
 CREATE INDEX IF NOT EXISTS idx_shares_token_hash       ON share_links (token_hash);
 CREATE INDEX IF NOT EXISTS idx_audit_tenant_created    ON audit_logs (tenant_id, created_at DESC);
 
+-- Browser clients never query these tables directly. Enable RLS as defense in depth
+-- so the Supabase Data API does not expose application tables without explicit policies.
+ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE files ENABLE ROW LEVEL SECURITY;
+ALTER TABLE file_versions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE share_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY;
+
 CREATE OR REPLACE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
