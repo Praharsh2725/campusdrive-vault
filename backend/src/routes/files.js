@@ -8,7 +8,7 @@ import {
   buildStorageKey,
   createSignedDownloadUrl,
   createSignedUploadUrl,
-  getObjectMetadata,
+  verifyObjectIntegrity,
   removeObjects,
 } from "../services/storage.js";
 import {
@@ -217,7 +217,7 @@ router.post("/:fileId/versions/:versionId/confirm", requireRole("SUPER_ADMIN", "
   try {
     const { fileId, versionId } = req.params;
     const { rows: versionRows } = await pool.query(
-      `SELECT id, file_id, tenant_id, version_number, storage_key, size_bytes, mime_type, status
+      `SELECT id, file_id, tenant_id, version_number, storage_key, size_bytes, sha256, mime_type, status
        FROM file_versions WHERE id = $1 AND file_id = $2 AND tenant_id = $3`,
       [versionId, fileId, req.user.tenant_id]
     );
@@ -226,13 +226,15 @@ router.post("/:fileId/versions/:versionId/confirm", requireRole("SUPER_ADMIN", "
     if (version.status === "COMMITTED") return res.json({ status: "already_committed", fileId, versionId });
     if (version.status !== "PENDING") throw new AppError(409, "UPLOAD_EXPIRED", "This upload reservation expired or was aborted.");
 
-    const objectInfo = await getObjectMetadata(version.storage_key);
-    if (!objectInfo) {
+    let objectInfo;
+    try {
+      objectInfo = await verifyObjectIntegrity(version.storage_key, version.sha256, version.size_bytes);
+    } catch (integrityErr) {
       await abortPendingVersion(req.user.tenant_id, fileId, versionId);
-      throw new AppError(400, "OBJECT_MISSING", "Uploaded file was not found in cloud storage.");
+      throw new AppError(400, "INTEGRITY_CHECK_FAILED", "Uploaded file could not be verified. Please upload it again.");
     }
 
-    const actualSize = objectInfo.size > 0 ? objectInfo.size : Number(version.size_bytes);
+    const actualSize = objectInfo.size;
     const reservedSize = Number(version.size_bytes);
     if (actualSize > VARIANT.MAX_FILE_SIZE_BYTES) {
       await abortPendingVersion(req.user.tenant_id, fileId, versionId);
@@ -242,6 +244,16 @@ router.post("/:fileId/versions/:versionId/confirm", requireRole("SUPER_ADMIN", "
 
     const prunedKeys = [];
     const outcome = await withTransaction(async (client) => {
+      const { rows: lockedRows } = await client.query(
+        `SELECT status FROM file_versions
+         WHERE id = $1 AND file_id = $2 AND tenant_id = $3
+         FOR UPDATE`,
+        [versionId, fileId, req.user.tenant_id]
+      );
+      if (lockedRows.length === 0) throw new AppError(404, "VERSION_NOT_FOUND", "Pending upload not found.");
+      if (lockedRows[0].status === "COMMITTED") return { alreadyCommitted: true, usedBytes: null, prunedCount: 0 };
+      if (lockedRows[0].status !== "PENDING") throw new AppError(409, "UPLOAD_EXPIRED", "This upload reservation expired or was aborted.");
+
       const { rows: tenantRows } = await client.query(
         `SELECT quota_bytes, used_bytes, reserved_bytes FROM tenants WHERE id = $1 FOR UPDATE`,
         [req.user.tenant_id]
@@ -263,7 +275,14 @@ router.post("/:fileId/versions/:versionId/confirm", requireRole("SUPER_ADMIN", "
         );
         if (committed.length > VARIANT.MAX_VERSIONS_PER_FILE) {
           const toPrune = committed.slice(VARIANT.MAX_VERSIONS_PER_FILE);
-          await client.query(`DELETE FROM file_versions WHERE id = ANY($1::uuid[])`, [toPrune.map((v) => v.id)]);
+          const prunedVersionIds = toPrune.map((v) => v.id);
+          // A pinned link must never silently start serving a different version.
+          await client.query(
+            `UPDATE share_links SET revoked_at = COALESCE(revoked_at, NOW())
+             WHERE version_id = ANY($1::uuid[]) AND revoked_at IS NULL`,
+            [prunedVersionIds]
+          );
+          await client.query(`DELETE FROM file_versions WHERE id = ANY($1::uuid[])`, [prunedVersionIds]);
           for (const old of toPrune) {
             const { rows: stillUsed } = await client.query(`SELECT 1 FROM file_versions WHERE storage_key = $1 LIMIT 1`, [old.storage_key]);
             if (stillUsed.length === 0) prunedKeys.push(old.storage_key);
@@ -287,6 +306,7 @@ router.post("/:fileId/versions/:versionId/confirm", requireRole("SUPER_ADMIN", "
       return { usedBytes, prunedCount: prunedKeys.length };
     });
 
+    if (outcome.alreadyCommitted) return res.json({ status: "already_committed", fileId, versionId });
     if (prunedKeys.length > 0) await removeObjects(prunedKeys);
     res.json({ status: "committed", fileId, versionId, versionNumber: version.version_number, sizeBytes: actualSize, usedBytes: outcome.usedBytes, prunedVersions: outcome.prunedCount });
   } catch (err) {
