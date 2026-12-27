@@ -3,6 +3,7 @@ import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { pool } from "../db/pool.js";
+import { env } from "../config/env.js";
 import { requireAuth, signToken } from "../middleware/auth.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { logAudit } from "../services/audit.js";
