@@ -12,10 +12,10 @@ const SEED_TENANTS = [
 ];
 
 const SEED_USERS = [
-  { tenantSlug: "cse-dept", name: "Evaluator Admin", email: "evaluator@abes.ac.in", password: "CampusDrive@2026", role: "SUPER_ADMIN" },
-  { tenantSlug: "cse-dept", name: "Dr. Cloud Coordinator", email: "cse.admin@abes.ac.in", password: "CampusDrive@2026", role: "TENANT_ADMIN" },
-  { tenantSlug: "robotics-club", name: "Robotics Lead", email: "robotics@abes.ac.in", password: "CampusDrive@2026", role: "MEMBER" },
-  { tenantSlug: "coding-club", name: "Coding Club Viewer", email: "coding@abes.ac.in", password: "CampusDrive@2026", role: "VIEWER" },
+  { tenantSlug: "cse-dept", name: "Evaluator Admin", email: "evaluator@abes.ac.in", role: "SUPER_ADMIN" },
+  { tenantSlug: "cse-dept", name: "Dr. Cloud Coordinator", email: "cse.admin@abes.ac.in", role: "TENANT_ADMIN" },
+  { tenantSlug: "robotics-club", name: "Robotics Lead", email: "robotics@abes.ac.in", role: "MEMBER" },
+  { tenantSlug: "coding-club", name: "Coding Club Viewer", email: "coding@abes.ac.in", role: "VIEWER" },
 ];
 
 async function run() {
@@ -30,12 +30,24 @@ async function run() {
     tenantMap[t.slug] = rows[0].id;
   }
 
+  const demoPassword = process.env.DEMO_PASSWORD || "";
+  if (demoPassword.length < 16) {
+    console.log("[Seed] DEMO_PASSWORD is not configured (minimum 16 characters). Tenant records are ready; demo accounts and sample files were not created.");
+    return;
+  }
+
   const userMap = {};
+  const passwordHash = await bcrypt.hash(demoPassword, 12);
   for (const u of SEED_USERS) {
-    const passwordHash = await bcrypt.hash(u.password, 10);
     const { rows } = await pool.query(
-      `INSERT INTO users (tenant_id, name, email, password_hash, role) VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (email) DO UPDATE SET role = EXCLUDED.role RETURNING id, email`,
+      `INSERT INTO users (tenant_id, name, email, password_hash, role, is_active) VALUES ($1, $2, $3, $4, $5, TRUE)
+       ON CONFLICT (email) DO UPDATE SET
+         tenant_id = EXCLUDED.tenant_id,
+         name = EXCLUDED.name,
+         password_hash = EXCLUDED.password_hash,
+         role = EXCLUDED.role,
+         is_active = TRUE
+       RETURNING id, email`,
       [tenantMap[u.tenantSlug], u.name, u.email, passwordHash, u.role]
     );
     userMap[u.email] = rows[0].id;
@@ -77,7 +89,7 @@ async function run() {
     console.log("[Seed] Uploaded 2 real sample files to private Supabase Storage.");
   }
 
-  console.log("\n[Seed] Complete! Password for all demo accounts: CampusDrive@2026");
+  console.log("\n[Seed] Complete! Demo accounts were configured using the private DEMO_PASSWORD environment variable.");
   for (const u of SEED_USERS) console.log(`  - ${u.role.padEnd(13)} ${u.email} (${u.tenantSlug})`);
 }
 
