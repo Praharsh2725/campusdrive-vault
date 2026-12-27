@@ -134,7 +134,14 @@ CREATE TRIGGER trg_files_updated_at BEFORE UPDATE ON files FOR EACH ROW EXECUTE 
 
 -- The application talks to PostgreSQL through the backend only. The browser
 -- must not access these tables or helper routines through the Supabase Data API.
-REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+REVOKE ALL PRIVILEGES ON TABLE
+  public.tenants,
+  public.users,
+  public.files,
+  public.file_versions,
+  public.share_links,
+  public.audit_logs
+FROM anon, authenticated;
 REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated;
 REVOKE ALL PRIVILEGES ON FUNCTION public.set_updated_at() FROM PUBLIC, anon, authenticated;
 
