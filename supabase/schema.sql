@@ -19,8 +19,30 @@ CREATE TABLE IF NOT EXISTS users (
   email           TEXT NOT NULL UNIQUE,
   password_hash   TEXT NOT NULL,
   role            TEXT NOT NULL CHECK (role IN ('SUPER_ADMIN', 'TENANT_ADMIN', 'MEMBER', 'VIEWER')),
+  is_active       BOOLEAN NOT NULL DEFAULT TRUE,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- One-time upgrade: disable legacy publicly documented demo accounts.
+-- Re-enable only after setting a private DEMO_PASSWORD and running the seed script.
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'users'
+      AND column_name = 'is_active'
+  ) THEN
+    ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT TRUE;
+    UPDATE users SET is_active = FALSE
+    WHERE email IN (
+      'evaluator@abes.ac.in',
+      'cse.admin@abes.ac.in',
+      'robotics@abes.ac.in',
+      'coding@abes.ac.in'
+    );
+  END IF;
+END $;
 
 CREATE TABLE IF NOT EXISTS files (
   id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
