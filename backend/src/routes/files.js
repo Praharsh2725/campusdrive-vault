@@ -395,8 +395,8 @@ router.get("/:fileId/download", async (req, res, next) => {
     const { fileId } = req.params;
     const versionId = req.query.versionId ? String(req.query.versionId) : null;
     const query = versionId
-      ? `SELECT f.name, fv.id AS version_id, fv.storage_key, fv.version_number FROM files f JOIN file_versions fv ON fv.file_id = f.id AND fv.id = $3 WHERE f.id = $1 AND f.tenant_id = $2 AND fv.status = 'COMMITTED'`
-      : `SELECT f.name, fv.id AS version_id, fv.storage_key, fv.version_number FROM files f JOIN file_versions fv ON fv.id = f.current_version_id WHERE f.id = $1 AND f.tenant_id = $2 AND fv.status = 'COMMITTED'`;
+      ? `SELECT f.name, fv.id AS version_id, fv.storage_key, fv.version_number FROM files f JOIN file_versions fv ON fv.file_id = f.id AND fv.id = $3 AND fv.tenant_id = $2 WHERE f.id = $1 AND f.tenant_id = $2 AND fv.status = 'COMMITTED'`
+      : `SELECT f.name, fv.id AS version_id, fv.storage_key, fv.version_number FROM files f JOIN file_versions fv ON fv.id = f.current_version_id AND fv.file_id = f.id AND fv.tenant_id = $2 WHERE f.id = $1 AND f.tenant_id = $2 AND fv.status = 'COMMITTED'`;
     const params = versionId ? [fileId, req.user.tenant_id, versionId] : [fileId, req.user.tenant_id];
     const { rows } = await pool.query(query, params);
     if (rows.length === 0) throw new AppError(404, "FILE_NOT_FOUND", "File or version not found.");
