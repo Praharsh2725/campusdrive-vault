@@ -54,7 +54,7 @@ export const env = Object.freeze({
   NODE_ENV: process.env.NODE_ENV || "development",
   IS_PROD: process.env.NODE_ENV === "production",
   ALLOWED_ORIGINS: allowedOrigins,
-  ALLOW_PUBLIC_REGISTRATION: process.env.ALLOW_PUBLIC_REGISTRATION === "true",
+  REGISTRATION_INVITE_CODE: process.env.REGISTRATION_INVITE_CODE || "",
   JWT_SECRET: process.env.JWT_SECRET || "dev-only-secret-change-in-production-32chars",
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "12h",
   DATABASE_URL: databaseUrl,
