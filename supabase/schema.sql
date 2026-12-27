@@ -105,6 +105,14 @@ CREATE INDEX IF NOT EXISTS idx_versions_pending_expiry ON file_versions (status,
 CREATE INDEX IF NOT EXISTS idx_shares_tenant_created   ON share_links (tenant_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_shares_token_hash       ON share_links (token_hash);
 CREATE INDEX IF NOT EXISTS idx_audit_tenant_created    ON audit_logs (tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_actor_id          ON audit_logs (actor_id);
+CREATE INDEX IF NOT EXISTS idx_file_versions_tenant_id      ON file_versions (tenant_id);
+CREATE INDEX IF NOT EXISTS idx_file_versions_uploaded_by    ON file_versions (uploaded_by);
+CREATE INDEX IF NOT EXISTS idx_files_owner_id                ON files (owner_id);
+CREATE INDEX IF NOT EXISTS idx_files_current_version_id    ON files (current_version_id) WHERE current_version_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_share_links_created_by      ON share_links (created_by);
+CREATE INDEX IF NOT EXISTS idx_share_links_file_id         ON share_links (file_id);
+CREATE INDEX IF NOT EXISTS idx_share_links_version_id      ON share_links (version_id) WHERE version_id IS NOT NULL;
 
 -- Browser clients never query these tables directly. Enable RLS as defense in depth
 -- so the Supabase Data API does not expose application tables without explicit policies.
