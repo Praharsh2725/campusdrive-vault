@@ -240,7 +240,6 @@ router.post("/:fileId/versions/:versionId/confirm", requireRole("SUPER_ADMIN", "
     }
     if (storedMetadata.size > VARIANT.MAX_FILE_SIZE_BYTES) {
       await abortPendingVersion(req.user.tenant_id, fileId, versionId);
-      await removeObjects([version.storage_key]);
       throw new AppError(413, "FILE_TOO_LARGE", "Uploaded object exceeds the maximum allowed size.");
     }
 
@@ -256,7 +255,6 @@ router.post("/:fileId/versions/:versionId/confirm", requireRole("SUPER_ADMIN", "
     const reservedSize = Number(version.size_bytes);
     if (actualSize > VARIANT.MAX_FILE_SIZE_BYTES) {
       await abortPendingVersion(req.user.tenant_id, fileId, versionId);
-      await removeObjects([version.storage_key]);
       throw new AppError(413, "FILE_TOO_LARGE", "Uploaded object exceeds the maximum allowed size.");
     }
 
