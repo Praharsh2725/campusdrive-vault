@@ -53,7 +53,7 @@ router.post("/register", async (req, res, next) => {
       throw new AppError(409, "EMAIL_EXISTS", "An account with this email already exists.");
     }
 
-    const passwordHash = await bcrypt.hash(data.password, 10);
+    const passwordHash = await bcrypt.hash(data.password, 12);
     const { rows } = await pool.query(
       `INSERT INTO users (tenant_id, name, email, password_hash, role, is_active)
        VALUES ($1, $2, $3, $4, 'MEMBER', TRUE)
