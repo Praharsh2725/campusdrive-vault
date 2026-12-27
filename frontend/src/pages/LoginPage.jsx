@@ -4,12 +4,7 @@ import { HardDrive, ShieldCheck, GitBranch, Link2, Loader2, AlertCircle } from "
 import { useAuth } from "../context/AuthContext.jsx";
 import { apiRequest } from "../lib/api.js";
 
-const DEMO_ACCOUNTS = [
-  { label: "Evaluator Admin", sub: "Super Admin · CSE Dept", email: "evaluator@abes.ac.in" },
-  { label: "Dept Admin", sub: "Admin · CSE Dept", email: "cse.admin@abes.ac.in" },
-  { label: "Robotics Lead", sub: "Member · Robotics Club", email: "robotics@abes.ac.in" },
-  { label: "Coding Viewer", sub: "Viewer · Coding Club", email: "coding@abes.ac.in" },
-];
+
 
 export function LoginPage() {
   const { login, register } = useAuth();
@@ -20,6 +15,7 @@ export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [tenantId, setTenantId] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -33,7 +29,7 @@ export function LoginPage() {
     e.preventDefault(); setBusy(true); setError("");
     try {
       if (mode === "login") await login(email, password);
-      else await register({ name, email, password, tenantId });
+      else await register({ name, email, password, tenantId, inviteCode });
       navigate("/", { replace: true });
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -48,7 +44,7 @@ export function LoginPage() {
           <p>Private object storage, row-locked quotas, immutable file versioning, and hashed expiring share links on a stateless REST API.</p>
           <div className="auth-pillars">
             <div className="auth-pillar"><div className="auth-pillar-icon"><ShieldCheck size={15} /></div><div><div className="auth-pillar-title">Strict tenant isolation</div><div className="auth-pillar-desc">Every query, bucket path, and quota lock is scoped to one workspace.</div></div></div>
-            <div className="auth-pillar"><div className="auth-pillar-icon"><GitBranch size={15} /></div><div><div className="auth-pillar-title">Non-destructive versioning</div><div className="auth-pillar-desc">Browser-verified SHA-256 checksums and zero-duplication rollback.</div></div></div>
+            <div className="auth-pillar"><div className="auth-pillar-icon"><GitBranch size={15} /></div><div><div className="auth-pillar-title">Non-destructive versioning</div><div className="auth-pillar-desc">Server-verified SHA-256 checksums and zero-duplication rollback.</div></div></div>
             <div className="auth-pillar"><div className="auth-pillar-icon"><Link2 size={15} /></div><div><div className="auth-pillar-title">Leak-proof expiring links</div><div className="auth-pillar-desc">One-time tokens, TTL expiry, hit limits, passcodes, and instant revoke.</div></div></div>
           </div>
         </div>
@@ -75,20 +71,10 @@ export function LoginPage() {
               </>
             )}
             <div className="field"><label htmlFor="auth-email">Email address</label><input id="auth-email" className="input" type="email" required placeholder="name@abes.ac.in" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+            {mode === "register" && <div className="field"><label htmlFor="auth-invite">Workspace invitation code</label><input id="auth-invite" className="input" type="password" autoComplete="off" required minLength={16} value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} placeholder="Ask your workspace administrator" /><p className="field-hint">Registration is restricted to approved members. Request the invitation code from your workspace administrator.</p></div>}
             <div className="field"><label htmlFor="auth-password">Password</label><input id="auth-password" className="input" type="password" required placeholder={mode === "login" ? "Enter your password" : "Minimum 8 characters"} value={password} onChange={(e) => setPassword(e.target.value)} /></div>
             <button type="submit" className="btn btn-primary" style={{ width: "100%", marginTop: 4 }} disabled={busy}>{busy && <Loader2 size={15} className="spin" />}{mode === "login" ? "Sign in" : "Create account"}</button>
           </form>
-          <div className="demo-accounts">
-            <div className="demo-accounts-title">Quick demo login (click to fill)</div>
-            <div className="demo-grid">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button key={acc.email} type="button" className="demo-btn" onClick={() => { setMode("login"); setError(""); setEmail(acc.email); setPassword("CampusDrive@2026"); }}>
-                  <strong>{acc.label}</strong><span>{acc.sub}</span>
-                </button>
-              ))}
-            </div>
-            <p className="field-hint" style={{ marginTop: 8 }}>Seed password: <span className="mono">CampusDrive@2026</span></p>
-          </div>
         </div>
       </main>
     </div>

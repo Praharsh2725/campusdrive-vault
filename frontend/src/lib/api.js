@@ -1,4 +1,5 @@
-const RAW_BASE = import.meta.env.VITE_API_URL || "http://localhost:4000";
+const CONFIGURED_BASE = String(import.meta.env.VITE_API_URL || "").trim();
+const RAW_BASE = CONFIGURED_BASE || (import.meta.env.DEV ? "http://localhost:4000" : "");
 export const API_BASE = RAW_BASE.replace(/\/+$/, "");
 const TOKEN_KEY = "campusdrive_jwt";
 
@@ -16,6 +17,9 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest(path, { method = "GET", body, auth = true, signal } = {}) {
+  if (!API_BASE) {
+    throw new ApiError(0, "API_URL_NOT_CONFIGURED", "The API server address is not configured for this deployment.");
+  }
   const headers = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth) {

@@ -1,7 +1,9 @@
 import { Router } from "express";
+import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { pool } from "../db/pool.js";
+import { env } from "../config/env.js";
 import { requireAuth, signToken } from "../middleware/auth.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { logAudit } from "../services/audit.js";
@@ -13,6 +15,7 @@ const registerSchema = z.object({
   email: z.string().trim().email("Enter a valid email address").toLowerCase(),
   password: z.string().min(8, "Password must be at least 8 characters").max(128),
   tenantId: z.string().uuid("Please choose a valid ABES club or department"),
+  inviteCode: z.string().min(16).max(256),
 });
 
 const loginSchema = z.object({
@@ -32,6 +35,12 @@ router.get("/tenants", async (_req, res, next) => {
 router.post("/register", async (req, res, next) => {
   try {
     const data = registerSchema.parse(req.body);
+    const configuredCode = env.REGISTRATION_INVITE_CODE;
+    const submittedCode = Buffer.from(data.inviteCode, "utf8");
+    const expectedCode = Buffer.from(configuredCode, "utf8");
+    if (!configuredCode || submittedCode.length !== expectedCode.length || !crypto.timingSafeEqual(submittedCode, expectedCode)) {
+      throw new AppError(403, "REGISTRATION_INVITE_REQUIRED", "Registration requires a valid workspace invitation code. Contact your workspace administrator.");
+    }
     const { rows: tenantRows } = await pool.query(
       `SELECT id, name, slug, type FROM tenants WHERE id = $1`,
       [data.tenantId]
@@ -44,10 +53,10 @@ router.post("/register", async (req, res, next) => {
       throw new AppError(409, "EMAIL_EXISTS", "An account with this email already exists.");
     }
 
-    const passwordHash = await bcrypt.hash(data.password, 10);
+    const passwordHash = await bcrypt.hash(data.password, 12);
     const { rows } = await pool.query(
-      `INSERT INTO users (tenant_id, name, email, password_hash, role)
-       VALUES ($1, $2, $3, $4, 'MEMBER')
+      `INSERT INTO users (tenant_id, name, email, password_hash, role, is_active)
+       VALUES ($1, $2, $3, $4, 'MEMBER', TRUE)
        RETURNING id, tenant_id, name, email, role, created_at`,
       [data.tenantId, data.name, data.email, passwordHash]
     );
@@ -92,7 +101,7 @@ router.post("/login", async (req, res, next) => {
               t.name AS tenant_name, t.slug AS tenant_slug, t.type AS tenant_type
        FROM users u
        JOIN tenants t ON t.id = u.tenant_id
-       WHERE u.email = $1`,
+       WHERE u.email = $1 AND u.is_active = TRUE`,
       [data.email]
     );
     if (rows.length === 0) {
