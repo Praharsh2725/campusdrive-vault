@@ -19,7 +19,7 @@ app.use(
     origin(origin, callback) {
       if (!origin) return callback(null, true);
       if (env.ALLOWED_ORIGINS.includes(origin.replace(/\/+$/, ""))) return callback(null, true);
-      return callback(new Error(`CORS blocked origin: ${origin}`));
+      return callback(null, false);
     },
     credentials: true,
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
