@@ -17,7 +17,7 @@ router.get("/", async (_req, res) => {
     checks.database.status = "connected";
   } catch (err) {
     allOk = false;
-    checks.database.error = err.message;
+    console.error("[Health] Database check failed:", err.message);
   }
 
   try {
@@ -25,7 +25,7 @@ router.get("/", async (_req, res) => {
     checks.storage.status = "connected";
   } catch (err) {
     allOk = false;
-    checks.storage.error = err.message;
+    console.error("[Health] Storage check failed:", err.message);
   }
 
   res.status(allOk ? 200 : 503).json({
