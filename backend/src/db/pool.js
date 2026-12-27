@@ -13,7 +13,7 @@ export const pool = new Pool({
   max: 12,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 10_000,
-  ssl: needsSsl ? { rejectUnauthorized: false } : false,
+  ssl: needsSsl ? { rejectUnauthorized: true } : false,
 });
 
 pool.on("error", (err) => {
