@@ -164,6 +164,10 @@ END
 $$;
 
 -- Keep future objects created by the application migration role private too.
+-- Revoke PostgreSQL's global default function EXECUTE grant, then keep the
+-- schema-specific table/sequence/function defaults restricted as well.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres
+  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE ALL ON TABLES FROM anon, authenticated;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
