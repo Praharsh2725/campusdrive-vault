@@ -17,7 +17,7 @@ CampusDrive is a multi-tenant file vault for ABES clubs and departments. It uses
 - Never commit `.env`, `.env.local`, database passwords, JWT secrets, or Supabase secret/service-role keys.
 - The Supabase secret/service-role key must exist only in the backend environment. Never add it to a `VITE_*` variable.
 - Registration requires a private `REGISTRATION_INVITE_CODE` (at least 16 characters). Share it only with people approved to join a workspace.
-- Do not use a public, shared, or hard-coded demo password. Legacy demo accounts are disabled by the database migration below.
+- Do not use a public, shared, or hard-coded demo password. The seed script only sets demo credentials when a private `DEMO_PASSWORD` is supplied. Rotate legacy demo credentials before enabling evaluator accounts.
 - The Storage bucket must remain **private** (Public = OFF). The API issues short-lived signed URLs.
 - Hosted PostgreSQL connections require TLS certificate verification.
 
@@ -25,8 +25,8 @@ CampusDrive is a multi-tenant file vault for ABES clubs and departments. It uses
 
 1. In Supabase, create a private Storage bucket named `campusdrive-files` (Public = OFF) and set its maximum file size to **20 MB** to match the backend upload policy.
 2. Run `supabase/schema.sql` in the Supabase SQL Editor.
-3. The schema adds an `is_active` user flag. On an existing installation, the one-time migration disables the old publicly documented demo accounts. Do not re-enable those accounts with the old password.
-4. Keep Supabase Row Level Security and Data API grants deliberate. This application connects through the backend PostgreSQL connection string; do not expose the service-role key in the browser.
+3. The schema adds an `is_active` user flag with a backward-compatible default of `TRUE`; it does not deactivate or delete existing users. Deploy the hardened backend before disabling or resetting any existing accounts.
+4. RLS is enabled on application tables and direct `anon`/`authenticated` table, sequence, and helper-function grants are revoked. No browser-facing RLS policies are needed because the frontend accesses the Express API and the backend connects to PostgreSQL directly. Do not expose the service-role key in the browser.
 
 ## Backend local setup
 
