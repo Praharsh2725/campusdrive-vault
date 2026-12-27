@@ -23,7 +23,7 @@ CampusDrive is a multi-tenant file vault for ABES clubs and departments. It uses
 
 ## Database setup and upgrade
 
-1. In Supabase, create a private Storage bucket named `campusdrive-files` (Public = OFF).
+1. In Supabase, create a private Storage bucket named `campusdrive-files` (Public = OFF) and set its maximum file size to **20 MB** to match the backend upload policy.
 2. Run `supabase/schema.sql` in the Supabase SQL Editor.
 3. The schema adds an `is_active` user flag. On an existing installation, the one-time migration disables the old publicly documented demo accounts. Do not re-enable those accounts with the old password.
 4. Keep Supabase Row Level Security and Data API grants deliberate. This application connects through the backend PostgreSQL connection string; do not expose the service-role key in the browser.
