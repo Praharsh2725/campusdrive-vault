@@ -23,26 +23,29 @@ CREATE TABLE IF NOT EXISTS users (
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- One-time upgrade: disable legacy publicly documented demo accounts.
--- Re-enable only after setting a private DEMO_PASSWORD and running the seed script.
-DO $
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = current_schema()
-      AND table_name = 'users'
-      AND column_name = 'is_active'
-  ) THEN
-    ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT TRUE;
-    UPDATE users SET is_active = FALSE
-    WHERE email IN (
-      'evaluator@abes.ac.in',
-      'cse.admin@abes.ac.in',
-      'robotics@abes.ac.in',
-      'coding@abes.ac.in'
-    );
-  END IF;
-END $;
+-- One-time upgrade: add account activation state and disable legacy demo accounts.
+-- The migration ledger makes this safe to run more than once.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  migration_key TEXT PRIMARY KEY,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+WITH first_run AS (
+  INSERT INTO schema_migrations (migration_key)
+  VALUES ('disable_legacy_demo_accounts')
+  ON CONFLICT (migration_key) DO NOTHING
+  RETURNING migration_key
+)
+UPDATE users SET is_active = FALSE
+WHERE email IN (
+  'evaluator@abes.ac.in',
+  'cse.admin@abes.ac.in',
+  'robotics@abes.ac.in',
+  'coding@abes.ac.in'
+)
+AND EXISTS (SELECT 1 FROM first_run);
 
 CREATE TABLE IF NOT EXISTS files (
   id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
