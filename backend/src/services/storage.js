@@ -50,6 +50,26 @@ export async function createSignedDownloadUrl(
   return data.signedUrl;
 }
 
+export async function verifyObjectIntegrity(storageKey, expectedSha256, expectedSize) {
+  const supabase = getClient();
+  const { data, error } = await supabase.storage
+    .from(env.SUPABASE_BUCKET)
+    .download(storageKey);
+  if (error) throw new Error(`Storage integrity download failed: ${error.message}`);
+  if (!data) throw new Error("Storage integrity check returned no object data.");
+
+  const buffer = Buffer.from(await data.arrayBuffer());
+  const actualSize = buffer.length;
+  const actualSha256 = crypto.createHash("sha256").update(buffer).digest("hex");
+  if (actualSize !== Number(expectedSize)) {
+    throw new Error("Uploaded object size does not match the reserved file size.");
+  }
+  if (actualSha256.toLowerCase() !== String(expectedSha256).toLowerCase()) {
+    throw new Error("Uploaded object SHA-256 checksum does not match the browser-provided checksum.");
+  }
+  return { size: actualSize, sha256: actualSha256 };
+}
+
 export async function getObjectMetadata(storageKey) {
   const supabase = getClient();
   const lastSlash = storageKey.lastIndexOf("/");
