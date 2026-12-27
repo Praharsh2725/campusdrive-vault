@@ -44,6 +44,7 @@ publicShareRouter.get("/:token", async (req, res, next) => {
        JOIN files f ON f.id = sl.file_id
        JOIN tenants t ON t.id = sl.tenant_id
        LEFT JOIN file_versions fv ON fv.id = COALESCE(sl.version_id, f.current_version_id)
+         AND fv.file_id = sl.file_id AND fv.tenant_id = sl.tenant_id AND fv.status = 'COMMITTED'
        WHERE sl.token_hash = $1`,
       [tokenHash]
     );
@@ -93,7 +94,8 @@ publicShareRouter.post("/:token/access", async (req, res, next) => {
       }
 
       const { rows: versionRows } = await client.query(
-        `SELECT storage_key, version_number FROM file_versions WHERE id = $1 AND status = 'COMMITTED'`,
+        `SELECT storage_key, version_number FROM file_versions
+         WHERE id = $1 AND file_id = sl.file_id AND tenant_id = sl.tenant_id AND status = 'COMMITTED'`,
         [sl.version_id || sl.current_version_id]
       );
       if (versionRows.length === 0) throw new AppError(404, "VERSION_NOT_FOUND", "Shared file version is no longer available.");
