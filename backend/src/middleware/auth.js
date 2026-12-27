@@ -30,7 +30,7 @@ export async function requireAuth(req, _res, next) {
               t.name AS tenant_name, t.slug AS tenant_slug, t.type AS tenant_type
        FROM users u
        JOIN tenants t ON t.id = u.tenant_id
-       WHERE u.id = $1`,
+       WHERE u.id = $1 AND u.is_active = TRUE`,
       [payload.sub]
     );
     if (rows.length === 0) throw new AppError(401, "USER_NOT_FOUND", "Account no longer exists.");
