@@ -8,6 +8,7 @@ import {
   buildStorageKey,
   createSignedDownloadUrl,
   createSignedUploadUrl,
+  getObjectMetadata,
   verifyObjectIntegrity,
   removeObjects,
 } from "../services/storage.js";
@@ -225,6 +226,23 @@ router.post("/:fileId/versions/:versionId/confirm", requireRole("SUPER_ADMIN", "
     const version = versionRows[0];
     if (version.status === "COMMITTED") return res.json({ status: "already_committed", fileId, versionId });
     if (version.status !== "PENDING") throw new AppError(409, "UPLOAD_EXPIRED", "This upload reservation expired or was aborted.");
+
+    let storedMetadata;
+    try {
+      storedMetadata = await getObjectMetadata(version.storage_key);
+    } catch (storageErr) {
+      await abortPendingVersion(req.user.tenant_id, fileId, versionId);
+      throw new AppError(503, "STORAGE_VERIFY_UNAVAILABLE", "Cloud storage could not be checked. Please retry the upload.");
+    }
+    if (!storedMetadata) {
+      await abortPendingVersion(req.user.tenant_id, fileId, versionId);
+      throw new AppError(400, "OBJECT_MISSING", "Uploaded file was not found in cloud storage.");
+    }
+    if (storedMetadata.size > VARIANT.MAX_FILE_SIZE_BYTES) {
+      await abortPendingVersion(req.user.tenant_id, fileId, versionId);
+      await removeObjects([version.storage_key]);
+      throw new AppError(413, "FILE_TOO_LARGE", "Uploaded object exceeds the maximum allowed size.");
+    }
 
     let objectInfo;
     try {
