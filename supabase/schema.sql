@@ -23,29 +23,9 @@ CREATE TABLE IF NOT EXISTS users (
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- One-time upgrade: add account activation state and disable legacy demo accounts.
--- The migration ledger makes this safe to run more than once.
+-- Backward-compatible account activation flag. Existing accounts remain active
+-- until the hardened backend is deployed and credentials have been rotated.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
-
-CREATE TABLE IF NOT EXISTS schema_migrations (
-  migration_key TEXT PRIMARY KEY,
-  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-WITH first_run AS (
-  INSERT INTO schema_migrations (migration_key)
-  VALUES ('disable_legacy_demo_accounts')
-  ON CONFLICT (migration_key) DO NOTHING
-  RETURNING migration_key
-)
-UPDATE users SET is_active = FALSE
-WHERE email IN (
-  'evaluator@abes.ac.in',
-  'cse.admin@abes.ac.in',
-  'robotics@abes.ac.in',
-  'coding@abes.ac.in'
-)
-AND EXISTS (SELECT 1 FROM first_run);
 
 CREATE TABLE IF NOT EXISTS files (
   id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -134,18 +114,44 @@ ALTER TABLE files ENABLE ROW LEVEL SECURITY;
 ALTER TABLE file_versions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE share_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY;
 
-CREATE OR REPLACE FUNCTION set_updated_at()
-RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = pg_catalog, pg_temp
+AS $
 BEGIN
   NEW.updated_at = NOW();
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$;
 
 DROP TRIGGER IF EXISTS trg_tenants_updated_at ON tenants;
 CREATE TRIGGER trg_tenants_updated_at BEFORE UPDATE ON tenants FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 DROP TRIGGER IF EXISTS trg_files_updated_at ON files;
 CREATE TRIGGER trg_files_updated_at BEFORE UPDATE ON files FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- The application talks to PostgreSQL through the backend only. The browser
+-- must not access these tables or helper routines through the Supabase Data API.
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated;
+REVOKE ALL PRIVILEGES ON FUNCTION public.set_updated_at() FROM PUBLIC, anon, authenticated;
+
+-- Supabase installs this SECURITY DEFINER event-trigger helper in public.
+-- Revoke its exposed RPC permissions when present.
+DO $$
+BEGIN
+  IF to_regprocedure('public.rls_auto_enable()') IS NOT NULL THEN
+    EXECUTE 'REVOKE EXECUTE ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated';
+  END IF;
+END
+$$;
+
+-- Keep future objects created by the application migration role private too.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE ALL ON TABLES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
