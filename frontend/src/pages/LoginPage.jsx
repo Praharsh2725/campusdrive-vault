@@ -44,7 +44,7 @@ export function LoginPage() {
           <p>Private object storage, row-locked quotas, immutable file versioning, and hashed expiring share links on a stateless REST API.</p>
           <div className="auth-pillars">
             <div className="auth-pillar"><div className="auth-pillar-icon"><ShieldCheck size={15} /></div><div><div className="auth-pillar-title">Strict tenant isolation</div><div className="auth-pillar-desc">Every query, bucket path, and quota lock is scoped to one workspace.</div></div></div>
-            <div className="auth-pillar"><div className="auth-pillar-icon"><GitBranch size={15} /></div><div><div className="auth-pillar-title">Non-destructive versioning</div><div className="auth-pillar-desc">Browser-verified SHA-256 checksums and zero-duplication rollback.</div></div></div>
+            <div className="auth-pillar"><div className="auth-pillar-icon"><GitBranch size={15} /></div><div><div className="auth-pillar-title">Non-destructive versioning</div><div className="auth-pillar-desc">Server-verified SHA-256 checksums and zero-duplication rollback.</div></div></div>
             <div className="auth-pillar"><div className="auth-pillar-icon"><Link2 size={15} /></div><div><div className="auth-pillar-title">Leak-proof expiring links</div><div className="auth-pillar-desc">One-time tokens, TTL expiry, hit limits, passcodes, and instant revoke.</div></div></div>
           </div>
         </div>
