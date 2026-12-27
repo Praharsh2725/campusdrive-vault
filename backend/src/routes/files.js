@@ -262,6 +262,13 @@ router.post("/:fileId/versions/:versionId/confirm", requireRole("SUPER_ADMIN", "
 
     const prunedKeys = [];
     const outcome = await withTransaction(async (client) => {
+      // Keep the global lock order tenant -> version consistent with abort/sweeper flows.
+      const { rows: tenantRows } = await client.query(
+        `SELECT quota_bytes, used_bytes, reserved_bytes FROM tenants WHERE id = $1 FOR UPDATE`,
+        [req.user.tenant_id]
+      );
+      const tenant = tenantRows[0];
+
       const { rows: lockedRows } = await client.query(
         `SELECT status FROM file_versions
          WHERE id = $1 AND file_id = $2 AND tenant_id = $3
@@ -271,12 +278,6 @@ router.post("/:fileId/versions/:versionId/confirm", requireRole("SUPER_ADMIN", "
       if (lockedRows.length === 0) throw new AppError(404, "VERSION_NOT_FOUND", "Pending upload not found.");
       if (lockedRows[0].status === "COMMITTED") return { alreadyCommitted: true, usedBytes: null, prunedCount: 0 };
       if (lockedRows[0].status !== "PENDING") throw new AppError(409, "UPLOAD_EXPIRED", "This upload reservation expired or was aborted.");
-
-      const { rows: tenantRows } = await client.query(
-        `SELECT quota_bytes, used_bytes, reserved_bytes FROM tenants WHERE id = $1 FOR UPDATE`,
-        [req.user.tenant_id]
-      );
-      const tenant = tenantRows[0];
       const delta = actualSize - reservedSize;
       if (delta > 0 && Number(tenant.used_bytes) + Number(tenant.reserved_bytes) + delta > Number(tenant.quota_bytes)) {
         throw new AppError(413, "QUOTA_EXCEEDED", "Actual uploaded size exceeded remaining quota.");
