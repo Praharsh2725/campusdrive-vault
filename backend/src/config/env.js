@@ -5,7 +5,7 @@ dotenv.config();
 const REQUIRED = ["DATABASE_URL", "JWT_SECRET", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"];
 const missing = REQUIRED.filter((key) => !process.env[key] || process.env[key].trim() === "");
 const invalid = [];
-const skipChecks = process.env.SKIP_ENV_CHECK === "true";
+const skipChecks = process.env.SKIP_ENV_CHECK === "true" && process.env.NODE_ENV !== "production";
 
 function isPlaceholder(value) {
   return /<[^>]+>|replace_with_|aws-0-example/i.test(String(value || ""));
