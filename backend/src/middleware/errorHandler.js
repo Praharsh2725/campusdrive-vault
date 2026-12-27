@@ -14,6 +14,11 @@ export function notFoundHandler(req, _res, next) {
 }
 
 export function errorHandler(err, _req, res, _next) {
+  if (err?.code === "23505") {
+    return res.status(409).json({
+      error: { code: "CONFLICT", message: "A record with that unique value already exists." },
+    });
+  }
   if (err instanceof AppError) {
     return res.status(err.status).json({
       error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) },
@@ -26,11 +31,6 @@ export function errorHandler(err, _req, res, _next) {
         message: err.errors[0]?.message || "Invalid request payload.",
         details: err.errors.map((e) => ({ field: e.path.join("."), message: e.message })),
       },
-    });
-  }
-  if (err?.code === "23505") {
-    return res.status(409).json({
-      error: { code: "CONFLICT", message: "A record with that unique value already exists." },
     });
   }
   if (err?.code === "22P02") {
